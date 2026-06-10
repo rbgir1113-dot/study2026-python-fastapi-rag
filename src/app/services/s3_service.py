@@ -41,26 +41,17 @@ class S3Service:
             original_key=original_key,
             thumbnail_key=thumbnail_key
         )
-    
-    # 이미지 조회
-    async def exists(self, key:str) -> bool:
-      try:
-        await self.s3_client.head_object(Bucket= self.buckey, key=key)
-        return True
-
-      except self.s3_client.exceptions.ClientError as e:
-        return False
 
 
     # 이미지 보기
     async def get_url(self, key):
         is_exists = await self.repo.exists(key)
+
         if not is_exists:
             return HTTPException(
-              status_code=status.HTTP_404_NOT_FOUND,
-              detail="이미지가 존재하지 않습니다."
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="이미지가 존재하지 않습니다."
             )
-
 
         return self.repo.build_public_url(key)
 
@@ -77,7 +68,6 @@ class S3Service:
     # 이미지 삭제 
     async def delete_file(self, key):
         await self.repo.delete_object(key)
-        await self.repo.delete_object(f"t_{key}")
 
 
     # 썸네일 제작 함수
@@ -93,6 +83,48 @@ class S3Service:
         image.save(buffer, format=format)
         buffer.seek(0)
         return buffer
+
+
+    # Rag용 file upload
+    async def upload_file(self, file, folder: str) -> FileUploadResponseDTO:
+        original_filename = os.path.basename(file.filename)
+        file_ext = original_filename.split(".")[-1].lower()
+        file_uuid = str(uuid.uuid4())
+
+        save_filename = f"{file_uuid}_{original_filename}"
+        key = f"{folder}/{save_filename}"
+
+        await self.repo.upload_fileobj(
+            file.file,
+            key,
+            file.content_type
+        )
+
+        return FileUploadResponseDTO(
+            original_key=key,
+            original_filename=original_filename,
+            original_file_ext=file_ext,
+            original_file_url=await self.get_url(key)
+        )
+
+    # rag output file upload
+    async def upload_local_file(self, local_path: str, folder: str):
+        original_filename = os.path.basename(local_path)
+        file_ext = original_filename.split(".")[-1].lower()
+        file_uuid = str(uuid.uuid4())
+        save_filename = f"{file_uuid}_{original_filename}"
+        key = f"{folder}/{save_filename}"
+        content_type = f"image/{file_ext}" if file_ext in ["png", "jpg", "jpeg"] else "application/octet-stream"
+
+        with open(local_path, "rb") as f:
+            await self.repo.upload_fileobj(f, key, content_type)
+
+        return FileUploadResponseDTO(
+            original_key=key,
+            original_filename=original_filename,
+            original_file_ext=file_ext,
+            original_file_url=await self.get_url(key)
+        )
 
 
 def get_s3_service(s3_repo: S3Repository = Depends(get_s3_repository)):

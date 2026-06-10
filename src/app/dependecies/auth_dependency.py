@@ -12,6 +12,7 @@ async def get_auth_context(
 ) -> JwtTokenDTO:
     access_token = request.cookies.get("access_token")
     refresh_token = request.cookies.get("refresh_token")
+    member_claims = parse_token(access_token)
 
     if not access_token:
         raise HTTPException(
