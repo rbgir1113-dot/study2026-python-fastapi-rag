@@ -27,5 +27,17 @@ async def upload_pdf(
   await rag_service.ingest_document(file, member_id)
 
 
+@router.get(
+  "/query",
+  summary="Rag 질문"
+)
+async def query_rag(
+  question: str,
+  document_id : int,
+  auth_context : AuthContextDTO = Depends(get_auth_context),
+  rag_service: RagService = Depends(get_rag_service)
+):
+  return await rag_service.query(question, document_id)
+
 # pdf 업로드 파일 질문
 

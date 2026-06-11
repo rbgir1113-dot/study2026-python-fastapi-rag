@@ -28,9 +28,8 @@ class Base(DeclarativeBase):
 
 # 3. 비동기 서버 의존성 주입 함수
 async def get_postgresql_db():
-  async with AsyncSession() as db:
-    try:
-      yield db
-    
-    finally:
-      await db.close()
+    async with async_session_local() as db:
+        try:
+            yield db
+        finally:
+            await db.close()
